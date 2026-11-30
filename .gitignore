@@ -6,3 +6,4 @@ failures/
 *.obj
 *.pdb
 *.ilk
+.DS_Store

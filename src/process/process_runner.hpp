@@ -6,16 +6,27 @@
 
 #include <string>
 
+enum class RunStatus {
+    Ok,
+    StartError
+};
+
 struct RunRequest {
     std::wstring application;
     std::wstring command_line;
     std::wstring working_directory;
+    std::string stdin_data;
+    DWORD timeout_ms = INFINITE;
+    std::size_t output_limit = 1024 * 1024;
 };
 
 struct RunResult {
-    bool started = false;
+    RunStatus status = RunStatus::StartError;
     DWORD exit_code = 0;
     DWORD win_error = 0;
+    DWORD duration_ms = 0;
+    std::string stdout_text;
+    std::string stderr_text;
 };
 
 RunResult run_process(const RunRequest& request);

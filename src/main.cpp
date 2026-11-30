@@ -1,4 +1,3 @@
-#include "process_runner.hpp"
 #include "suite.hpp"
 #include "util.hpp"
 
@@ -23,20 +22,62 @@ std::vector<std::wstring> command_args() {
     return args;
 }
 
+std::wstring option(const std::vector<std::wstring>& args, const std::wstring& name) {
+    for (std::size_t i = 0; i + 1 < args.size(); ++i) {
+        if (args[i] == name) {
+            return args[i + 1];
+        }
+    }
+    return {};
+}
+
+void usage() {
+    std::cout << "taskdock run <exe> [--input file]\n";
+    std::cout << "taskdock suite <suite.json>\n";
+}
+
+int cmd_run(const std::vector<std::wstring>& args) {
+    if (args.size() < 3) {
+        usage();
+        return 2;
+    }
+    RunRequest request;
+    request.application = args[2];
+    request.command_line = quote_arg(args[2]);
+    std::wstring input_path = option(args, L"--input");
+    if (!input_path.empty()) {
+        std::string error;
+        request.stdin_data = read_text_file(wide_to_utf8(input_path), error);
+        if (!error.empty()) {
+            std::cerr << error << '\n';
+            return 1;
+        }
+    }
+    RunResult result = run_process(request);
+    if (result.status == RunStatus::StartError) {
+        std::cerr << "START_ERROR " << result.win_error << '\n';
+        return 1;
+    }
+    std::cout << result.stdout_text;
+    if (!result.stderr_text.empty()) {
+        std::cerr << result.stderr_text;
+    }
+    return result.exit_code == 0 ? 0 : 1;
+}
+
 }  // namespace
 
 int main() {
     std::vector<std::wstring> args = command_args();
     if (args.size() < 2) {
-        std::cout << "taskdock run <exe> [args...]\n";
-        std::cout << "taskdock suite <suite.json>\n";
+        usage();
         return 2;
     }
-    if (args[1] == L"suite") {
-        if (args.size() < 3) {
-            std::cout << "taskdock suite <suite.json>\n";
-            return 2;
-        }
+    const std::wstring& command = args[1];
+    if (command == L"run") {
+        return cmd_run(args);
+    }
+    if (command == L"suite" && args.size() >= 3) {
         Suite suite = load_suite(wide_to_utf8(args[2]));
         if (!suite.error.empty()) {
             std::cerr << suite.error << '\n';
@@ -45,23 +86,6 @@ int main() {
         print_suite(suite);
         return 0;
     }
-    if (args[1] != L"run" || args.size() < 3) {
-        std::cout << "taskdock run <exe> [args...]\n";
-        return 2;
-    }
-
-    RunRequest request;
-    request.application = args[2];
-    request.command_line = quote_arg(args[2]);
-    for (std::size_t i = 3; i < args.size(); ++i) {
-        request.command_line += L" ";
-        request.command_line += quote_arg(args[i]);
-    }
-    RunResult result = run_process(request);
-    if (!result.started) {
-        std::cerr << "START_ERROR " << result.win_error << '\n';
-        return 1;
-    }
-    std::cout << "exit " << result.exit_code << '\n';
-    return result.exit_code == 0 ? 0 : 1;
+    usage();
+    return 2;
 }
