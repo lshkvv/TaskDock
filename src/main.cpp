@@ -1,3 +1,4 @@
+#include "check.hpp"
 #include "suite.hpp"
 #include "util.hpp"
 
@@ -34,6 +35,7 @@ std::wstring option(const std::vector<std::wstring>& args, const std::wstring& n
 void usage() {
     std::cout << "taskdock run <exe> [--input file]\n";
     std::cout << "taskdock suite <suite.json>\n";
+    std::cout << "taskdock once <suite.json> --input <file>\n";
 }
 
 int cmd_run(const std::vector<std::wstring>& args) {
@@ -85,6 +87,14 @@ int main() {
         }
         print_suite(suite);
         return 0;
+    }
+    if (command == L"once" && args.size() >= 3) {
+        std::wstring input = option(args, L"--input");
+        if (input.empty()) {
+            usage();
+            return 2;
+        }
+        return cmd_once(wide_to_utf8(args[2]), wide_to_utf8(input));
     }
     usage();
     return 2;
