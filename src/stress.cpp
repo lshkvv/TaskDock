@@ -1,0 +1,69 @@
+#include "stress.hpp"
+
+#include "check.hpp"
+#include "util.hpp"
+
+#include <iostream>
+
+namespace {
+
+RunResult run_generator(const Suite& suite, unsigned long long seed, unsigned long long test_case) {
+    RunRequest request;
+    request.application = utf8_to_wide(suite.generator);
+    request.command_line = quote_arg(request.application) + L" --seed " + std::to_wstring(seed) + L" --case " +
+                           std::to_wstring(test_case) + L" --size " + std::to_wstring(suite.size);
+    if (suite.timeout_ms > 0) {
+        request.timeout_ms = static_cast<DWORD>(suite.timeout_ms);
+    }
+    if (suite.output_limit_bytes > 0) {
+        request.output_limit = static_cast<std::size_t>(suite.output_limit_bytes);
+    }
+    return run_process(request);
+}
+
+}  // namespace
+
+int cmd_stress(const std::string& suite_path, long long count, long long seed_override) {
+    Suite suite = load_suite(suite_path);
+    if (!suite.error.empty()) {
+        std::cerr << suite.error << '\n';
+        return 1;
+    }
+    if (count < 1) {
+        count = 1;
+    }
+    unsigned long long seed = seed_override >= 0 ? static_cast<unsigned long long>(seed_override)
+                                                  : static_cast<unsigned long long>(suite.seed);
+    int passed = 0;
+    for (long long test_case = 1; test_case <= count; ++test_case) {
+        std::string input;
+        if (suite.generator.empty()) {
+            std::cout << "GENERATOR_ERROR\n";
+            std::cout << "в suite.json нет generator\n";
+            return 1;
+        }
+        RunResult generated = run_generator(suite, seed, static_cast<unsigned long long>(test_case));
+        if (generated.status != RunStatus::Ok || generated.exit_code != 0) {
+            std::cout << "GENERATOR_ERROR\n";
+            std::cout << "case " << test_case << '\n';
+            std::cout << generated.stderr_text;
+            return 1;
+        }
+        input = generated.stdout_text;
+
+        CaseResult result = run_case(suite, input);
+        if (result.verdict == Verdict::Pass) {
+            ++passed;
+            if (passed % 10 == 0) {
+                std::cout << "[PASS] " << passed << " tests\n";
+            }
+            continue;
+        }
+
+        std::cout << "[FAIL] Case " << test_case << " - " << verdict_name(result.verdict) << '\n';
+        print_case_result(result);
+        return 1;
+    }
+    std::cout << "[PASS] " << passed << " tests\n";
+    return 0;
+}

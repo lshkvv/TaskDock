@@ -7,6 +7,7 @@ add_executable(taskdock
   src/process/process_runner.cpp
   src/suite.cpp
   src/check.cpp
+  src/stress.cpp
 )
 if(WIN32)
   target_compile_definitions(taskdock PRIVATE UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN)

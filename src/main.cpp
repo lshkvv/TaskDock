@@ -1,4 +1,5 @@
 #include "check.hpp"
+#include "stress.hpp"
 #include "suite.hpp"
 #include "util.hpp"
 
@@ -36,6 +37,7 @@ void usage() {
     std::cout << "taskdock run <exe> [--input file]\n";
     std::cout << "taskdock suite <suite.json>\n";
     std::cout << "taskdock once <suite.json> --input <file>\n";
+    std::cout << "taskdock stress <suite.json> [--count n] [--seed n]\n";
 }
 
 int cmd_run(const std::vector<std::wstring>& args) {
@@ -95,6 +97,17 @@ int main() {
             return 2;
         }
         return cmd_once(wide_to_utf8(args[2]), wide_to_utf8(input));
+    }
+    if (command == L"stress" && args.size() >= 3) {
+        long long count = 10;
+        long long seed = -1;
+        if (!option(args, L"--count").empty()) {
+            count = std::stoll(option(args, L"--count"));
+        }
+        if (!option(args, L"--seed").empty()) {
+            seed = std::stoll(option(args, L"--seed"));
+        }
+        return cmd_stress(wide_to_utf8(args[2]), count, seed);
     }
     usage();
     return 2;
