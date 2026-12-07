@@ -1,6 +1,7 @@
 #include "stress.hpp"
 
 #include "check.hpp"
+#include "failure.hpp"
 #include "util.hpp"
 
 #include <iostream>
@@ -62,6 +63,13 @@ int cmd_stress(const std::string& suite_path, long long count, long long seed_ov
 
         std::cout << "[FAIL] Case " << test_case << " - " << verdict_name(result.verdict) << '\n';
         print_case_result(result);
+        std::string reduced;
+        std::string directory = failure_directory(static_cast<unsigned long long>(test_case));
+        if (!save_failure(directory, suite, seed, static_cast<unsigned long long>(test_case), input, result, reduced)) {
+            std::cerr << "не удалось сохранить " << directory << '\n';
+        } else {
+            std::cout << "Failure saved: " << directory << '\n';
+        }
         return 1;
     }
     std::cout << "[PASS] " << passed << " tests\n";
