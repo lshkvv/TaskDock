@@ -7,11 +7,11 @@
 #include <windows.h>
 
 #include <cstring>
-#include <limits>
 #include <memory>
 #include <string>
 
 namespace {
+
 
 struct AttributeList {
     std::unique_ptr<char[]> storage;
@@ -30,8 +30,10 @@ struct PipeReader {
     OVERLAPPED overlapped{};
     char buffer[4096]{};
     std::string data;
+    std::size_t limit = 0;
     bool pending = false;
     bool eof = false;
+    bool hit_limit = false;
 
     bool arm() {
         if (eof || pending) {
@@ -42,6 +44,7 @@ struct PipeReader {
         ResetEvent(event.get());
         DWORD read = 0;
         if (ReadFile(pipe.get(), buffer, sizeof(buffer), &read, &overlapped)) {
+            // Событие тоже сигналится. Байты заберёт finish_pending, чтобы не продублировать их.
             pending = true;
             return true;
         }
@@ -54,16 +57,29 @@ struct PipeReader {
         return false;
     }
 
-    void finish_pending() {
+    bool finish_pending() {
         DWORD read = 0;
         if (!GetOverlappedResult(pipe.get(), &overlapped, &read, FALSE)) {
             eof = true;
             pending = false;
-            return;
+            return false;
         }
         pending = false;
-        data.append(buffer, buffer + read);
-        arm();
+        take(read);
+        return !hit_limit;
+    }
+
+    void take(DWORD read) {
+        std::size_t room = limit > data.size() ? limit - data.size() : 0;
+        std::size_t copy = read;
+        if (copy > room) {
+            copy = room;
+            hit_limit = true;
+        }
+        data.append(buffer, buffer + copy);
+        if (read > copy) {
+            hit_limit = true;
+        }
     }
 };
 
@@ -74,7 +90,8 @@ bool create_async_read_pipe(Handle& read_end, Handle& write_end, DWORD& error) {
     SECURITY_ATTRIBUTES inherit{};
     inherit.nLength = sizeof(inherit);
     inherit.bInheritHandle = TRUE;
-    // CreatePipe не умеет FILE_FLAG_OVERLAPPED, поэтому читающий конец — отдельный канал.
+
+    // CreatePipe не ставит FILE_FLAG_OVERLAPPED, поэтому читающий конец — именованный канал.
     HANDLE reader = CreateNamedPipeW(
         name.c_str(),
         PIPE_ACCESS_INBOUND | FILE_FLAG_OVERLAPPED,
@@ -100,14 +117,10 @@ bool create_async_read_pipe(Handle& read_end, Handle& write_end, DWORD& error) {
     return true;
 }
 
-void cancel_pending(PipeReader& reader) {
-    if (!reader.pending || !reader.pipe) {
-        return;
+void stop_job(HANDLE job) {
+    if (job != nullptr) {
+        TerminateJobObject(job, 1);
     }
-    CancelIoEx(reader.pipe.get(), &reader.overlapped);
-    DWORD read = 0;
-    GetOverlappedResult(reader.pipe.get(), &reader.overlapped, &read, TRUE);
-    reader.pending = false;
 }
 
 }  // namespace
@@ -174,7 +187,7 @@ RunResult run_process(const RunRequest& request) {
         nullptr,
         nullptr,
         TRUE,
-        EXTENDED_STARTUPINFO_PRESENT | CREATE_NO_WINDOW,
+        EXTENDED_STARTUPINFO_PRESENT | CREATE_NO_WINDOW | CREATE_SUSPENDED,
         nullptr,
         request.working_directory.empty() ? nullptr : request.working_directory.c_str(),
         &startup.StartupInfo,
@@ -185,6 +198,29 @@ RunResult run_process(const RunRequest& request) {
     }
     Handle process(info.hProcess);
     Handle thread(info.hThread);
+
+    // Реальное время запуска. Память задания сознательно не ограничивается:
+    // JOB_OBJECT_LIMIT_PROCESS_MEMORY и JOB_OBJECT_LIMIT_JOB_MEMORY — разные счётчики.
+    Handle job(CreateJobObjectW(nullptr, nullptr));
+    if (!job) {
+        result.win_error = GetLastError();
+        TerminateProcess(process.get(), 1);
+        return result;
+    }
+    JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits{};
+    limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+    if (!SetInformationJobObject(job.get(), JobObjectExtendedLimitInformation, &limits, sizeof(limits)) ||
+        !AssignProcessToJobObject(job.get(), process.get())) {
+        result.win_error = GetLastError();
+        TerminateProcess(process.get(), 1);
+        return result;
+    }
+    if (ResumeThread(thread.get()) == static_cast<DWORD>(-1)) {
+        result.win_error = GetLastError();
+        stop_job(job.get());
+        return result;
+    }
+
     stdin_read.reset();
     stdout_write.reset();
     stderr_write.reset();
@@ -205,11 +241,13 @@ RunResult run_process(const RunRequest& request) {
     PipeReader err_reader;
     out_reader.pipe = std::move(stdout_read);
     err_reader.pipe = std::move(stderr_read);
-    out_reader.event.reset(CreateEventW(nullptr, FALSE, FALSE, nullptr));
-    err_reader.event.reset(CreateEventW(nullptr, FALSE, FALSE, nullptr));
+    out_reader.event.reset(CreateEventW(nullptr, TRUE, FALSE, nullptr));
+    err_reader.event.reset(CreateEventW(nullptr, TRUE, FALSE, nullptr));
+    out_reader.limit = request.output_limit;
+    err_reader.limit = request.output_limit;
     if (!out_reader.event || !err_reader.event) {
         result.win_error = GetLastError();
-        TerminateProcess(process.get(), 1);
+        stop_job(job.get());
         return result;
     }
 
@@ -218,7 +256,7 @@ RunResult run_process(const RunRequest& request) {
     err_reader.arm();
     bool running = true;
     while (running || out_reader.pending || err_reader.pending) {
-        HANDLE waits[3];
+        HANDLE waits[4];
         int count = 0;
         if (running) {
             waits[count++] = process.get();
@@ -232,30 +270,72 @@ RunResult run_process(const RunRequest& request) {
         if (count == 0) {
             break;
         }
-        DWORD wait = WaitForMultipleObjects(count, waits, FALSE, INFINITE);
-        if (wait == WAIT_FAILED) {
-            result.win_error = GetLastError();
-            TerminateProcess(process.get(), 1);
+
+        DWORD slice = INFINITE;
+        if (request.timeout_ms != INFINITE) {
+            ULONGLONG passed = GetTickCount64() - started;
+            if (passed >= request.timeout_ms) {
+                result.status = RunStatus::TimedOut;
+                stop_job(job.get());
+                running = false;
+                break;
+            }
+            slice = static_cast<DWORD>(request.timeout_ms - passed);
+        }
+
+        DWORD wait = WaitForMultipleObjects(count, waits, FALSE, slice);
+        if (wait == WAIT_TIMEOUT) {
+            result.status = RunStatus::TimedOut;
+            stop_job(job.get());
+            running = false;
             break;
         }
-        HANDLE signaled = waits[wait - WAIT_OBJECT_0];
+        if (wait == WAIT_FAILED) {
+            result.win_error = GetLastError();
+            stop_job(job.get());
+            running = false;
+            break;
+        }
+
+        DWORD index = wait - WAIT_OBJECT_0;
+        HANDLE signaled = waits[index];
         if (running && signaled == process.get()) {
             running = false;
             GetExitCodeProcess(process.get(), &result.exit_code);
         } else if (out_reader.pending && signaled == out_reader.event.get()) {
             out_reader.finish_pending();
+            out_reader.arm();
         } else if (err_reader.pending && signaled == err_reader.event.get()) {
             err_reader.finish_pending();
+            err_reader.arm();
         }
+
+    }
+
+    auto cancel_pending = [](PipeReader& reader) {
+        if (!reader.pending || !reader.pipe) {
+            return;
+        }
+        CancelIoEx(reader.pipe.get(), &reader.overlapped);
+        DWORD read = 0;
+        GetOverlappedResult(reader.pipe.get(), &reader.overlapped, &read, TRUE);
+        reader.pending = false;
+    };
+    if (result.status == RunStatus::StartError && result.win_error == 0) {
+        result.status = RunStatus::Ok;
     }
     cancel_pending(out_reader);
     cancel_pending(err_reader);
-    if (result.win_error == 0) {
-        result.status = RunStatus::Ok;
+    if (result.status == RunStatus::TimedOut) {
+        WaitForSingleObject(process.get(), 2000);
+        GetExitCodeProcess(process.get(), &result.exit_code);
+    } else if (result.exit_code == STILL_ACTIVE) {
+        GetExitCodeProcess(process.get(), &result.exit_code);
     }
+
     result.stdout_text = std::move(out_reader.data);
     result.stderr_text = std::move(err_reader.data);
     result.duration_ms = static_cast<DWORD>(GetTickCount64() - started);
-    (void)std::numeric_limits<std::size_t>::max();
+
     return result;
 }

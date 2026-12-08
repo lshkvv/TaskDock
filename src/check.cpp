@@ -21,6 +21,9 @@ RunRequest make_request(const std::string& exe, const std::string& input, const 
 }
 
 Verdict status_verdict(RunStatus status) {
+    if (status == RunStatus::TimedOut) {
+        return Verdict::Timeout;
+    }
     if (status == RunStatus::StartError) {
         return Verdict::StartError;
     }

@@ -8,7 +8,10 @@
 
 enum class RunStatus {
     Ok,
-    StartError
+    StartError,
+    TimedOut,
+    Cancelled,
+    OutputLimit
 };
 
 struct RunRequest {
@@ -18,6 +21,8 @@ struct RunRequest {
     std::string stdin_data;
     DWORD timeout_ms = INFINITE;
     std::size_t output_limit = 1024 * 1024;
+    bool kill_on_output_limit = false;
+    bool install_cancel_handler = false;
 };
 
 struct RunResult {
