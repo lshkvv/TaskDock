@@ -16,3 +16,4 @@ bool save_failure(const std::string& directory,
                   const CaseResult& result,
                   const std::string& reduced);
 
+int cmd_replay(const std::string& directory);

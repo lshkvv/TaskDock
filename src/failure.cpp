@@ -58,3 +58,36 @@ bool save_failure(const std::string& directory,
     return write_text_file(directory + "/metadata.json", meta.str(), error);
 }
 
+int cmd_replay(const std::string& directory) {
+    std::string error;
+    std::string input = read_text_file(directory + "/original.in", error);
+    if (!error.empty()) {
+        return 1;
+    }
+    std::string meta = read_text_file(directory + "/metadata.json", error);
+    if (!error.empty()) {
+        return 1;
+    }
+    Suite suite;
+    if (auto value = json_string(meta, "candidate")) {
+        suite.candidate = *value;
+    }
+    if (auto value = json_string(meta, "reference")) {
+        suite.reference = *value;
+    }
+    if (auto value = json_string(meta, "compare")) {
+        suite.compare = *value;
+    }
+    if (auto value = json_number(meta, "timeout_ms")) {
+        suite.timeout_ms = *value;
+    }
+    if (auto value = json_number(meta, "output_limit_bytes")) {
+        suite.output_limit_bytes = *value;
+    }
+    if (suite.candidate.empty() || suite.reference.empty()) {
+        return 1;
+    }
+    CaseResult result = run_case(suite, input);
+    print_case_result(result);
+    return result.verdict == Verdict::Pass ? 0 : 1;
+}
