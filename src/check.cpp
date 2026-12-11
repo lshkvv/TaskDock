@@ -17,12 +17,16 @@ RunRequest make_request(const std::string& exe, const std::string& input, const 
     if (suite.output_limit_bytes > 0) {
         request.output_limit = static_cast<std::size_t>(suite.output_limit_bytes);
     }
+    request.install_cancel_handler = true;
     return request;
 }
 
 Verdict status_verdict(RunStatus status) {
     if (status == RunStatus::TimedOut) {
         return Verdict::Timeout;
+    }
+    if (status == RunStatus::Cancelled) {
+        return Verdict::Cancelled;
     }
     if (status == RunStatus::StartError) {
         return Verdict::StartError;

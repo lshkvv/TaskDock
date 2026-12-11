@@ -55,6 +55,7 @@ int cmd_run(const std::vector<std::wstring>& args) {
     if (!timeout.empty()) {
         request.timeout_ms = static_cast<DWORD>(std::stoul(timeout));
     }
+    request.install_cancel_handler = true;
     if (!input_path.empty()) {
         std::string error;
         request.stdin_data = read_text_file(wide_to_utf8(input_path), error);
@@ -74,6 +75,10 @@ int cmd_run(const std::vector<std::wstring>& args) {
     }
     if (result.status == RunStatus::TimedOut) {
         std::cerr << "TIMEOUT\n";
+        return 1;
+    }
+    if (result.status == RunStatus::Cancelled) {
+        std::cerr << "CANCELLED\n";
         return 1;
     }
     return result.exit_code == 0 ? 0 : 1;

@@ -6,12 +6,30 @@
 #define NOMINMAX
 #include <windows.h>
 
+#include <atomic>
 #include <cstring>
 #include <memory>
 #include <string>
 
 namespace {
 
+std::atomic<HANDLE> g_job{nullptr};
+std::atomic<HANDLE> g_cancel_event{nullptr};
+
+BOOL WINAPI on_console_cancel(DWORD event) {
+    if (event != CTRL_C_EVENT && event != CTRL_BREAK_EVENT) {
+        return FALSE;
+    }
+    HANDLE cancel = g_cancel_event.load();
+    if (cancel != nullptr) {
+        SetEvent(cancel);
+    }
+    HANDLE job = g_job.load();
+    if (job != nullptr) {
+        TerminateJobObject(job, 1);
+    }
+    return TRUE;
+}
 
 struct AttributeList {
     std::unique_ptr<char[]> storage;
@@ -251,6 +269,14 @@ RunResult run_process(const RunRequest& request) {
         return result;
     }
 
+    Handle cancel_event(CreateEventW(nullptr, TRUE, FALSE, nullptr));
+    bool handler_set = false;
+    if (request.install_cancel_handler && cancel_event) {
+        g_job.store(job.get());
+        g_cancel_event.store(cancel_event.get());
+        handler_set = SetConsoleCtrlHandler(on_console_cancel, TRUE) == TRUE;
+    }
+
     ULONGLONG started = GetTickCount64();
     out_reader.arm();
     err_reader.arm();
@@ -266,6 +292,9 @@ RunResult run_process(const RunRequest& request) {
         }
         if (err_reader.pending) {
             waits[count++] = err_reader.event.get();
+        }
+        if (handler_set) {
+            waits[count++] = cancel_event.get();
         }
         if (count == 0) {
             break;
@@ -299,6 +328,12 @@ RunResult run_process(const RunRequest& request) {
 
         DWORD index = wait - WAIT_OBJECT_0;
         HANDLE signaled = waits[index];
+        if (handler_set && signaled == cancel_event.get()) {
+            result.status = RunStatus::Cancelled;
+            stop_job(job.get());
+            running = false;
+            break;
+        }
         if (running && signaled == process.get()) {
             running = false;
             GetExitCodeProcess(process.get(), &result.exit_code);
@@ -326,7 +361,7 @@ RunResult run_process(const RunRequest& request) {
     }
     cancel_pending(out_reader);
     cancel_pending(err_reader);
-    if (result.status == RunStatus::TimedOut) {
+    if (result.status == RunStatus::TimedOut || result.status == RunStatus::Cancelled) {
         WaitForSingleObject(process.get(), 2000);
         GetExitCodeProcess(process.get(), &result.exit_code);
     } else if (result.exit_code == STILL_ACTIVE) {
@@ -337,5 +372,10 @@ RunResult run_process(const RunRequest& request) {
     result.stderr_text = std::move(err_reader.data);
     result.duration_ms = static_cast<DWORD>(GetTickCount64() - started);
 
+    if (handler_set) {
+        g_cancel_event.store(nullptr);
+        g_job.store(nullptr);
+        SetConsoleCtrlHandler(on_console_cancel, FALSE);
+    }
     return result;
 }
