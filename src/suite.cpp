@@ -35,10 +35,25 @@ Suite load_suite(const std::string& path) {
     if (auto value = json_string(text, "compare")) {
         suite.compare = *value;
     }
+    if (auto value = json_string(text, "profile")) {
+        suite.profile = *value;
+    }
+    if (auto value = json_string(text, "checker_dll")) {
+        suite.checker_dll = *value;
+    }
     assign_number(text, "timeout_ms", suite.timeout_ms);
     assign_number(text, "output_limit_bytes", suite.output_limit_bytes);
     assign_number(text, "seed", suite.seed);
     assign_number(text, "size", suite.size);
+    assign_number(text, "length_min", suite.length_min);
+    assign_number(text, "length_max", suite.length_max);
+    assign_number(text, "value_min", suite.value_min);
+    assign_number(text, "value_max", suite.value_max);
+    assign_number(text, "shrink_attempts", suite.shrink_attempts);
+    if (auto colon = json_key_pos(text, "builtin"); colon != std::string_view::npos) {
+        std::string_view rest = std::string_view(text).substr(colon + 1, 16);
+        suite.builtin = rest.find("true") != std::string_view::npos;
+    }
     if (suite.candidate.empty() || suite.reference.empty()) {
         suite.error = "в suite.json нужны candidate и reference";
     }
@@ -58,4 +73,7 @@ void print_suite(const Suite& suite) {
     std::cout << "output_limit_bytes: " << suite.output_limit_bytes << '\n';
     std::cout << "seed: " << suite.seed << '\n';
     std::cout << "size: " << suite.size << '\n';
+    std::cout << "builtin: " << (suite.builtin ? "true" : "false") << '\n';
+    std::cout << "profile: " << suite.profile << '\n';
+    std::cout << "checker_dll: " << suite.checker_dll << '\n';
 }

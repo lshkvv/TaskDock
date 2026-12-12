@@ -1,0 +1,15 @@
+{
+  "candidate": "solution.exe",
+  "reference": "reference.exe",
+  "compare": "exact",
+  "timeout_ms": 2000,
+  "output_limit_bytes": 1048576,
+  "seed": 42,
+  "builtin": true,
+  "length_min": 2,
+  "length_max": 24,
+  "value_min": 0,
+  "value_max": 100,
+  "profile": "boundary",
+  "shrink_attempts": 40
+}

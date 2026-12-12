@@ -2,6 +2,7 @@
 
 #include "check.hpp"
 #include "failure.hpp"
+#include "generate.hpp"
 #include "util.hpp"
 
 #include <iostream>
@@ -19,6 +20,8 @@ RunResult run_generator(const Suite& suite, unsigned long long seed, unsigned lo
     if (suite.output_limit_bytes > 0) {
         request.output_limit = static_cast<std::size_t>(suite.output_limit_bytes);
     }
+    request.kill_on_output_limit = true;
+    request.install_cancel_handler = true;
     return run_process(request);
 }
 
@@ -38,19 +41,23 @@ int cmd_stress(const std::string& suite_path, long long count, long long seed_ov
     int passed = 0;
     for (long long test_case = 1; test_case <= count; ++test_case) {
         std::string input;
-        if (suite.generator.empty()) {
-            std::cout << "GENERATOR_ERROR\n";
-            std::cout << "в suite.json нет generator\n";
-            return 1;
+        if (suite.builtin) {
+            input = generate_builtin(suite, seed, static_cast<unsigned long long>(test_case));
+        } else {
+            if (suite.generator.empty()) {
+                std::cout << "GENERATOR_ERROR\n";
+                std::cout << "в suite.json нет generator\n";
+                return 1;
+            }
+            RunResult generated = run_generator(suite, seed, static_cast<unsigned long long>(test_case));
+            if (generated.status != RunStatus::Ok || generated.exit_code != 0) {
+                std::cout << "GENERATOR_ERROR\n";
+                std::cout << "case " << test_case << '\n';
+                std::cout << generated.stderr_text;
+                return 1;
+            }
+            input = generated.stdout_text;
         }
-        RunResult generated = run_generator(suite, seed, static_cast<unsigned long long>(test_case));
-        if (generated.status != RunStatus::Ok || generated.exit_code != 0) {
-            std::cout << "GENERATOR_ERROR\n";
-            std::cout << "case " << test_case << '\n';
-            std::cout << generated.stderr_text;
-            return 1;
-        }
-        input = generated.stdout_text;
 
         CaseResult result = run_case(suite, input);
         if (result.verdict == Verdict::Pass) {
