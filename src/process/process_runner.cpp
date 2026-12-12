@@ -339,12 +339,22 @@ RunResult run_process(const RunRequest& request) {
             GetExitCodeProcess(process.get(), &result.exit_code);
         } else if (out_reader.pending && signaled == out_reader.event.get()) {
             out_reader.finish_pending();
-            out_reader.arm();
+            if (!out_reader.hit_limit) {
+                out_reader.arm();
+            }
         } else if (err_reader.pending && signaled == err_reader.event.get()) {
             err_reader.finish_pending();
-            err_reader.arm();
+            if (!err_reader.hit_limit) {
+                err_reader.arm();
+            }
         }
 
+        if (request.kill_on_output_limit && (out_reader.hit_limit || err_reader.hit_limit)) {
+            result.status = RunStatus::OutputLimit;
+            stop_job(job.get());
+            running = false;
+            break;
+        }
     }
 
     auto cancel_pending = [](PipeReader& reader) {
@@ -361,7 +371,7 @@ RunResult run_process(const RunRequest& request) {
     }
     cancel_pending(out_reader);
     cancel_pending(err_reader);
-    if (result.status == RunStatus::TimedOut || result.status == RunStatus::Cancelled) {
+    if (result.status == RunStatus::TimedOut || result.status == RunStatus::OutputLimit || result.status == RunStatus::Cancelled) {
         WaitForSingleObject(process.get(), 2000);
         GetExitCodeProcess(process.get(), &result.exit_code);
     } else if (result.exit_code == STILL_ACTIVE) {
