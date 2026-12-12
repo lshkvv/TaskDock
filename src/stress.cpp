@@ -3,6 +3,7 @@
 #include "check.hpp"
 #include "failure.hpp"
 #include "generate.hpp"
+#include "shrink.hpp"
 #include "util.hpp"
 
 #include <iostream>
@@ -71,6 +72,10 @@ int cmd_stress(const std::string& suite_path, long long count, long long seed_ov
         std::cout << "[FAIL] Case " << test_case << " - " << verdict_name(result.verdict) << '\n';
         print_case_result(result);
         std::string reduced;
+        if (suite.builtin && result.verdict == Verdict::WrongAnswer) {
+            std::cout << "Reducing counterexample...\n";
+            reduced = shrink_array(suite, input, static_cast<int>(suite.shrink_attempts));
+        }
         std::string directory = failure_directory(static_cast<unsigned long long>(test_case));
         if (!save_failure(directory, suite, seed, static_cast<unsigned long long>(test_case), input, result, reduced)) {
             std::cerr << "не удалось сохранить " << directory << '\n';
