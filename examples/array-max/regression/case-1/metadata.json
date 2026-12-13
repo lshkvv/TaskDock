@@ -1,0 +1,13 @@
+{
+  "seed": 1,
+  "case": 1,
+  "candidate": "solution.exe",
+  "reference": "reference.exe",
+  "compare": "exact",
+  "timeout_ms": 2000,
+  "output_limit_bytes": 1048576,
+  "candidate_exit": 0,
+  "reference_exit": 0,
+  "duration_ms": 0,
+  "verdict": "WRONG_ANSWER"
+}

@@ -1,5 +1,6 @@
 #include "check.hpp"
 #include "failure.hpp"
+#include "regression.hpp"
 #include "stress.hpp"
 #include "suite.hpp"
 #include "util.hpp"
@@ -35,11 +36,12 @@ std::wstring option(const std::vector<std::wstring>& args, const std::wstring& n
 }
 
 void usage() {
-    std::cout << "taskdock run <exe> [--input file] [--timeout ms]\n";
+    std::cout << "taskdock run <exe> [--input file] [--timeout ms] [--output-limit bytes]\n";
     std::cout << "taskdock suite <suite.json>\n";
     std::cout << "taskdock once <suite.json> --input <file>\n";
     std::cout << "taskdock stress <suite.json> [--count n] [--seed n]\n";
     std::cout << "taskdock replay <failures/case-n>\n";
+    std::cout << "taskdock regression <каталог>\n";
 }
 
 int cmd_run(const std::vector<std::wstring>& args) {
@@ -52,8 +54,13 @@ int cmd_run(const std::vector<std::wstring>& args) {
     request.command_line = quote_arg(args[2]);
     std::wstring input_path = option(args, L"--input");
     std::wstring timeout = option(args, L"--timeout");
+    std::wstring limit = option(args, L"--output-limit");
     if (!timeout.empty()) {
         request.timeout_ms = static_cast<DWORD>(std::stoul(timeout));
+    }
+    if (!limit.empty()) {
+        request.output_limit = static_cast<std::size_t>(std::stoull(limit));
+        request.kill_on_output_limit = true;
     }
     request.install_cancel_handler = true;
     if (!input_path.empty()) {
@@ -75,6 +82,10 @@ int cmd_run(const std::vector<std::wstring>& args) {
     }
     if (result.status == RunStatus::TimedOut) {
         std::cerr << "TIMEOUT\n";
+        return 1;
+    }
+    if (result.status == RunStatus::OutputLimit) {
+        std::cerr << "OUTPUT_LIMIT\n";
         return 1;
     }
     if (result.status == RunStatus::Cancelled) {
@@ -126,6 +137,9 @@ int main() {
     }
     if (command == L"replay" && args.size() >= 3) {
         return cmd_replay(wide_to_utf8(args[2]));
+    }
+    if (command == L"regression" && args.size() >= 3) {
+        return cmd_regression(wide_to_utf8(args[2]));
     }
     usage();
     return 2;

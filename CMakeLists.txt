@@ -11,6 +11,7 @@ add_executable(taskdock
   src/failure.cpp
   src/generate.cpp
   src/shrink.cpp
+  src/regression.cpp
 )
 if(WIN32)
   target_compile_definitions(taskdock PRIVATE UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN)
