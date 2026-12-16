@@ -76,9 +76,35 @@ void print_case_result(const CaseResult& result) {
 
 CaseResult run_case(const Suite& suite, const std::string& input) {
     CaseResult result;
-    if (suite.reference.empty() || suite.candidate.empty()) {
+    if (suite.candidate.empty()) {
         result.verdict = Verdict::StartError;
-        result.detail = "в настройках нет reference или candidate";
+        result.detail = "в настройках нет candidate";
+        return result;
+    }
+    if (suite.compare == "survive") {
+        result.candidate_run = run_process(make_request(suite.candidate, input, suite));
+        result.actual = result.candidate_run.stdout_text;
+        const Verdict candidate_status = status_verdict(result.candidate_run.status);
+        if (candidate_status == Verdict::StartError) {
+            result.verdict = Verdict::StartError;
+            result.detail = "не удалось запустить решение, код Win32 " + std::to_string(result.candidate_run.win_error);
+            return result;
+        }
+        if (candidate_status != Verdict::Pass) {
+            result.verdict = candidate_status;
+            return result;
+        }
+        if (result.candidate_run.exit_code != 0) {
+            result.verdict = Verdict::NonZeroExit;
+            result.detail = "решение завершилось с кодом " + std::to_string(result.candidate_run.exit_code);
+            return result;
+        }
+        result.verdict = Verdict::Pass;
+        return result;
+    }
+    if (suite.reference.empty()) {
+        result.verdict = Verdict::StartError;
+        result.detail = "в настройках нет reference";
         return result;
     }
 

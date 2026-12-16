@@ -1,0 +1,6 @@
+{
+  "candidate": "solution.exe",
+  "compare": "survive",
+  "timeout_ms": 2000,
+  "output_limit_bytes": 1048576
+}

@@ -53,6 +53,23 @@ taskdock replay failures\case-7
 
 Снова Expected 3 и Actual 2. Генератор при повторе не запускается.
 
+6. Проверка без эталона. Из `examples\no-reference` после сборки `solution.exe` и `crash.exe`:
+
+```bat
+taskdock once suite-ok.json --input empty.in
+taskdock once suite-crash.json --input empty.in
+```
+
+Первая команда печатает `PASS`: процесс завершился с кодом 0 и уложился во время. Вторая печатает `NONZERO_EXIT`. Эталон не запускается, в `suite.json` его нет, режим называется `survive`.
+
+Зависание без эталона, из `examples\hang`:
+
+```bat
+taskdock once suite.json --input empty.in
+```
+
+Ожидается `TIMEOUT`.
+
 В конце stress печатается, сколько тестов прошло до первого FAIL и путь к каталогу ошибки.
 
 ## Соответствие курсу

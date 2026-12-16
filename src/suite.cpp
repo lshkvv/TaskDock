@@ -54,8 +54,10 @@ Suite load_suite(const std::string& path) {
         std::string_view rest = std::string_view(text).substr(colon + 1, 16);
         suite.builtin = rest.find("true") != std::string_view::npos;
     }
-    if (suite.candidate.empty() || suite.reference.empty()) {
-        suite.error = "в suite.json нужны candidate и reference";
+    const bool survive = suite.compare == "survive";
+    if (suite.candidate.empty() || (!survive && suite.reference.empty())) {
+        suite.error = survive ? "в suite.json нужен candidate"
+                              : "в suite.json нужны candidate и reference";
     }
     return suite;
 }
