@@ -1,6 +1,5 @@
 #include "check.hpp"
 #include "failure.hpp"
-#include "regression.hpp"
 #include "stress.hpp"
 #include "suite.hpp"
 #include "util.hpp"
@@ -41,7 +40,6 @@ void usage() {
     std::cout << "taskdock once <suite.json> --input <file>\n";
     std::cout << "taskdock stress <suite.json> [--count n] [--seed n]\n";
     std::cout << "taskdock replay <failures/case-n>\n";
-    std::cout << "taskdock regression <каталог>\n";
 }
 
 int cmd_run(const std::vector<std::wstring>& args) {
@@ -137,9 +135,6 @@ int main() {
     }
     if (command == L"replay" && args.size() >= 3) {
         return cmd_replay(wide_to_utf8(args[2]));
-    }
-    if (command == L"regression" && args.size() >= 3) {
-        return cmd_regression(wide_to_utf8(args[2]));
     }
     usage();
     return 2;

@@ -1,5 +1,6 @@
 #include "check.hpp"
 
+#include "plugin.hpp"
 #include "util.hpp"
 
 #include <iostream>
@@ -17,6 +18,7 @@ RunRequest make_request(const std::string& exe, const std::string& input, const 
     if (suite.output_limit_bytes > 0) {
         request.output_limit = static_cast<std::size_t>(suite.output_limit_bytes);
     }
+    request.kill_on_output_limit = true;
     request.install_cancel_handler = true;
     return request;
 }
@@ -24,6 +26,9 @@ RunRequest make_request(const std::string& exe, const std::string& input, const 
 Verdict status_verdict(RunStatus status) {
     if (status == RunStatus::TimedOut) {
         return Verdict::Timeout;
+    }
+    if (status == RunStatus::OutputLimit) {
+        return Verdict::OutputLimit;
     }
     if (status == RunStatus::Cancelled) {
         return Verdict::Cancelled;
@@ -113,6 +118,17 @@ CaseResult run_case(const Suite& suite, const std::string& input) {
 
     result.expected = result.reference_run.stdout_text;
     result.actual = result.candidate_run.stdout_text;
+    if (suite.compare == "custom") {
+        int checker = run_checker(suite.checker_dll, result.expected, result.actual, result.detail);
+        if (checker < 0) {
+            result.verdict = Verdict::CheckerError;
+        } else if (checker == 0) {
+            result.verdict = Verdict::Pass;
+        } else {
+            result.verdict = Verdict::WrongAnswer;
+        }
+        return result;
+    }
     result.verdict = result.expected == result.actual ? Verdict::Pass : Verdict::WrongAnswer;
     return result;
 }

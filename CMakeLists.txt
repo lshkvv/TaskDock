@@ -12,8 +12,14 @@ add_executable(taskdock
   src/generate.cpp
   src/shrink.cpp
   src/regression.cpp
+  src/plugin.cpp
 )
 if(WIN32)
   target_compile_definitions(taskdock PRIVATE UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN)
   target_link_libraries(taskdock PRIVATE kernel32)
+endif()
+
+add_library(exact_check SHARED examples/checkers/exact_check.cpp)
+if(WIN32)
+  target_compile_definitions(exact_check PRIVATE _CRT_SECURE_NO_WARNINGS)
 endif()
