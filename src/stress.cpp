@@ -82,8 +82,11 @@ int cmd_stress(const std::string& suite_path, long long count, long long seed_ov
         } else {
             std::cout << "Failure saved: " << directory << '\n';
         }
+        std::cout << "Итог: " << passed << " PASS до первого FAIL, case " << test_case << '\n';
+        std::cout << "Каталог: " << directory << '\n';
         return 1;
     }
     std::cout << "[PASS] " << passed << " tests\n";
+    std::cout << "Итог: " << passed << " PASS\n";
     return 0;
 }

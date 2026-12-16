@@ -1,12 +1,60 @@
 # TaskDock
 
-Console launcher for programs on Windows: feed input, capture stdout and stderr, and compare a reference with a solution.
+Управляемый запуск консольных программ Windows и сравнение двух реализаций одной задачи.
 
-The repository already has an example where you can check this without TaskDock itself.
+Сборка из корня репозитория, в каталоге build:
 
-```sh
-./examples/pair-sum/check.sh
+```bat
+cmake -S . -B build
+cmake --build build --config Release
 ```
 
-`cases/ok.in`: both answers are 2. `cases/fail.in`: the reference prints 3, the solution prints 2.
-The generator with `--seed 42 --case 7 --size 6` produces the same mismatch. The other cases, 1–6 and 8, match at seed 42.
+Дальше команды запускаются из каталога примера, а `taskdock` — это `build\Release\taskdock.exe` или `build\taskdock.exe`.
+
+## Что показать
+
+1. Верный ответ. Из `examples\pair-sum`:
+
+```bat
+taskdock once suite.json --input cases\ok.in
+```
+
+Ожидается `PASS`. Оба вывели 2.
+
+2. Ошибка в решении:
+
+```bat
+taskdock once suite.json --input cases\fail.in
+```
+
+Ожидается `WRONG_ANSWER`, Expected 3, Actual 2.
+
+3. Серия от внешнего генератора:
+
+```bat
+taskdock stress suite.json --count 30 --seed 42
+```
+
+Первые тесты проходят. Case 7 даёт то же расхождение 3 против 2, вход лежит в `failures\case-7`.
+
+4. Зависший процесс. Из `examples\hang`, таймаут 500 мс:
+
+```bat
+taskdock run hang.exe --timeout 500
+```
+
+Ожидается `TIMEOUT`. После команды `hang.exe` в диспетчере задач нет.
+
+5. Повтор сохранённого теста:
+
+```bat
+taskdock replay failures\case-7
+```
+
+Снова Expected 3 и Actual 2. Генератор при повторе не запускается.
+
+В конце stress печатается, сколько тестов прошло до первого FAIL и путь к каталогу ошибки.
+
+## Соответствие курсу
+
+Программа и процесс здесь разделены: TaskDock создаёт процесс вокруг уже собранного exe. Канал — это средство обмена между процессами. Дескриптор — запись в таблице объектов ядра, и дочернему процессу передаются только три стандартных потока. Job Object объединяет процесс и тех, кого он успеет создать, в одну группу: по таймауту и по Ctrl+C завершается группа. Свой планировщик TaskDock не подменяет. Несколько одновременных проверок в эту версию не входят: это была бы очередь фиксированного размера, а планировщик остался бы у Windows.
