@@ -78,7 +78,7 @@ CaseResult run_case(const Suite& suite, const std::string& input) {
     CaseResult result;
     if (suite.candidate.empty()) {
         result.verdict = Verdict::StartError;
-        result.detail = "в настройках нет candidate";
+        result.detail = "suite has no candidate";
         return result;
     }
     if (suite.compare == "survive") {
@@ -87,7 +87,7 @@ CaseResult run_case(const Suite& suite, const std::string& input) {
         const Verdict candidate_status = status_verdict(result.candidate_run.status);
         if (candidate_status == Verdict::StartError) {
             result.verdict = Verdict::StartError;
-            result.detail = "не удалось запустить решение, код Win32 " + std::to_string(result.candidate_run.win_error);
+            result.detail = "failed to start candidate, Win32 error " + std::to_string(result.candidate_run.win_error);
             return result;
         }
         if (candidate_status != Verdict::Pass) {
@@ -96,7 +96,7 @@ CaseResult run_case(const Suite& suite, const std::string& input) {
         }
         if (result.candidate_run.exit_code != 0) {
             result.verdict = Verdict::NonZeroExit;
-            result.detail = "решение завершилось с кодом " + std::to_string(result.candidate_run.exit_code);
+            result.detail = "candidate exited with code " + std::to_string(result.candidate_run.exit_code);
             return result;
         }
         result.verdict = Verdict::Pass;
@@ -104,7 +104,7 @@ CaseResult run_case(const Suite& suite, const std::string& input) {
     }
     if (suite.reference.empty()) {
         result.verdict = Verdict::StartError;
-        result.detail = "в настройках нет reference";
+        result.detail = "suite has no reference";
         return result;
     }
 
@@ -115,12 +115,12 @@ CaseResult run_case(const Suite& suite, const std::string& input) {
     Verdict candidate_status = status_verdict(result.candidate_run.status);
     if (reference_status == Verdict::StartError) {
         result.verdict = Verdict::ReferenceError;
-        result.detail = "не удалось запустить эталон, код Win32 " + std::to_string(result.reference_run.win_error);
+        result.detail = "failed to start reference, Win32 error " + std::to_string(result.reference_run.win_error);
         return result;
     }
     if (candidate_status == Verdict::StartError) {
         result.verdict = Verdict::StartError;
-        result.detail = "не удалось запустить решение, код Win32 " + std::to_string(result.candidate_run.win_error);
+        result.detail = "failed to start candidate, Win32 error " + std::to_string(result.candidate_run.win_error);
         return result;
     }
     if (reference_status != Verdict::Pass) {
@@ -133,12 +133,12 @@ CaseResult run_case(const Suite& suite, const std::string& input) {
     }
     if (result.reference_run.exit_code != 0) {
         result.verdict = Verdict::ReferenceError;
-        result.detail = "эталон завершился с кодом " + std::to_string(result.reference_run.exit_code);
+        result.detail = "reference exited with code " + std::to_string(result.reference_run.exit_code);
         return result;
     }
     if (result.candidate_run.exit_code != 0) {
         result.verdict = Verdict::NonZeroExit;
-        result.detail = "решение завершилось с кодом " + std::to_string(result.candidate_run.exit_code);
+        result.detail = "candidate exited with code " + std::to_string(result.candidate_run.exit_code);
         return result;
     }
 

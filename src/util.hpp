@@ -51,7 +51,7 @@ inline std::string wide_to_utf8(const std::wstring& text) {
 inline std::string read_text_file(const std::string& path, std::string& error) {
     std::ifstream in(path, std::ios::binary);
     if (!in) {
-        error = "не удалось прочитать " + path;
+        error = "failed to read " + path;
         return {};
     }
     std::ostringstream buffer;
@@ -62,12 +62,12 @@ inline std::string read_text_file(const std::string& path, std::string& error) {
 inline bool write_text_file(const std::string& path, const std::string& data, std::string& error) {
     std::ofstream out(path, std::ios::binary);
     if (!out) {
-        error = "не удалось записать " + path;
+        error = "failed to write " + path;
         return false;
     }
     out << data;
     if (!out) {
-        error = "не удалось записать " + path;
+        error = "failed to write " + path;
         return false;
     }
     return true;

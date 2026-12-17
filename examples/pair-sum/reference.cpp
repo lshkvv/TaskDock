@@ -1,5 +1,5 @@
-// Эталон: число неупорядоченных пар i < j с a[i] + a[j] == s.
-// Медленный полный перебор — ему можно доверять на коротких тестах.
+// Reference: the number of unordered pairs i < j with a[i] + a[j] == s.
+// A slow scan of every pair. It is trustworthy on short inputs.
 #include <iostream>
 #include <vector>
 

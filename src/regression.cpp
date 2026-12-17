@@ -8,7 +8,7 @@
 int cmd_regression(const std::string& root) {
     namespace fs = std::filesystem;
     if (!fs::exists(root)) {
-        std::cerr << "нет каталога " << root << '\n';
+        std::cerr << "no directory " << root << '\n';
         return 1;
     }
     int ran = 0;

@@ -1,7 +1,6 @@
-// Намеренно неправильное решение для демонстрации TaskDock.
-// Внутренний цикл идёт до n - 1, поэтому пара, в которой правый
-// элемент стоит последним, не учитывается.
-// На cases/ok.in ответы совпадают, на cases/fail.in эталон даёт 3, это решение — 2.
+// Intentionally wrong solution used to demonstrate TaskDock.
+// The inner loop stops at n - 1, so a pair whose right element is last is missed.
+// On cases/ok.in both answers match. On cases/fail.in the reference prints 3 and this solution prints 2.
 #include <iostream>
 #include <vector>
 

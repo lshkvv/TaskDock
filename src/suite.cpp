@@ -56,8 +56,8 @@ Suite load_suite(const std::string& path) {
     }
     const bool survive = suite.compare == "survive";
     if (suite.candidate.empty() || (!survive && suite.reference.empty())) {
-        suite.error = survive ? "в suite.json нужен candidate"
-                              : "в suite.json нужны candidate и reference";
+        suite.error = survive ? "suite.json needs a candidate"
+                              : "suite.json needs a candidate and a reference";
     }
     return suite;
 }

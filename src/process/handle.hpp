@@ -4,8 +4,8 @@
 #define NOMINMAX
 #include <windows.h>
 
-// Закрывает HANDLE при выходе из области видимости.
-// INVALID_HANDLE_VALUE хранится как пустой объект: для наших дескрипторов это тоже ошибка.
+// Closes the HANDLE when the object leaves scope.
+// INVALID_HANDLE_VALUE is stored as empty: for these descriptors it is also a failure.
 class Handle {
 public:
     Handle() = default;

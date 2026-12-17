@@ -1,13 +1,13 @@
-// Внешний генератор по контракту из задания:
+// External generator. Contract:
 //   generator --seed 42 --case 2381 --size 100
-// тест в stdout, диагностика в stderr, ненулевой код — ошибка генерации.
+// The test goes to stdout, diagnostics go to stderr, and a non-zero exit is a generator error.
 //
-// Формат теста:
+// Test format:
 //   n s
 //   a1 a2 ... an
 //
-// На каждом 7-м тесте последний элемент обязан входить в подходящую пару.
-// Именно такие тесты ловит баг в solution.cpp. Остальные тесты с ним согласны.
+// Every 7th test puts the last element in a matching pair.
+// Those are the inputs that catch the bug in solution.cpp. The other tests agree with it.
 #include <cstdint>
 #include <cstdlib>
 #include <iostream>
@@ -80,7 +80,7 @@ int main(int argc, char** argv) {
         a[i] = rng.uniform(0, 30);
     }
 
-    // Пара внутри префикса (без последнего элемента): её видят и эталон, и решение.
+    // A pair inside the prefix, excluding the last element. Both the reference and the solution see it.
     int left = 0;
     int right = 1;
     if (n >= 3) {
@@ -92,7 +92,7 @@ int main(int argc, char** argv) {
     }
     const int s = a[left] + a[right];
     if (trap_last) {
-        // Дополнительная пара с последним элементом. Её решение теряет.
+        // An extra pair that uses the last element. The solution misses it.
         a[n - 1] = s - a[0];
     } else {
         a[n - 1] = 1'000'000;

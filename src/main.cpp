@@ -97,6 +97,8 @@ int cmd_run(const std::vector<std::wstring>& args) {
 }  // namespace
 
 int main() {
+    SetConsoleOutputCP(CP_UTF8);
+    SetConsoleCP(CP_UTF8);
     std::vector<std::wstring> args = command_args();
     if (args.size() < 2) {
         usage();

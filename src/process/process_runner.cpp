@@ -62,7 +62,7 @@ struct PipeReader {
         ResetEvent(event.get());
         DWORD read = 0;
         if (ReadFile(pipe.get(), buffer, sizeof(buffer), &read, &overlapped)) {
-            // Событие тоже сигналится. Байты заберёт finish_pending, чтобы не продублировать их.
+            // The event is signaled too. finish_pending takes the bytes so they are not appended twice.
             pending = true;
             return true;
         }
@@ -109,7 +109,7 @@ bool create_async_read_pipe(Handle& read_end, Handle& write_end, DWORD& error) {
     inherit.nLength = sizeof(inherit);
     inherit.bInheritHandle = TRUE;
 
-    // CreatePipe не ставит FILE_FLAG_OVERLAPPED, поэтому читающий конец — именованный канал.
+    // CreatePipe cannot set FILE_FLAG_OVERLAPPED, so the read end is a named pipe.
     HANDLE reader = CreateNamedPipeW(
         name.c_str(),
         PIPE_ACCESS_INBOUND | FILE_FLAG_OVERLAPPED,
@@ -217,8 +217,8 @@ RunResult run_process(const RunRequest& request) {
     Handle process(info.hProcess);
     Handle thread(info.hThread);
 
-    // Реальное время запуска. Память задания сознательно не ограничивается:
-    // JOB_OBJECT_LIMIT_PROCESS_MEMORY и JOB_OBJECT_LIMIT_JOB_MEMORY — разные счётчики.
+    // Wall-clock limit for the run. Job memory is left unlimited on purpose:
+    // JOB_OBJECT_LIMIT_PROCESS_MEMORY and JOB_OBJECT_LIMIT_JOB_MEMORY are different counters.
     Handle job(CreateJobObjectW(nullptr, nullptr));
     if (!job) {
         result.win_error = GetLastError();

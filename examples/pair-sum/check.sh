@@ -1,6 +1,6 @@
 #!/bin/sh
-# Проверка примера без TaskDock: эталон и решение на двух готовых входах.
-# Согласие на ok.in и расхождение на fail.in — пример живой.
+# Checks the example without TaskDock: reference and solution on two ready-made inputs.
+# They agree on ok.in and differ on fail.in.
 set -eu
 cd "$(dirname "$0")"
 CXX="${CXX:-c++}"
@@ -20,7 +20,7 @@ check_file() {
         same=no
     fi
     if [ "$same" != "$expected_diff" ]; then
-        echo "неожиданный результат для $name" >&2
+        echo "unexpected result for $name" >&2
         exit 1
     fi
 }
@@ -28,7 +28,7 @@ check_file() {
 check_file ok.in yes
 check_file fail.in no
 
-echo "--- первые 8 тестов генератора (seed 42) ---"
+echo "--- first 8 generator tests (seed 42) ---"
 i=1
 while [ "$i" -le 8 ]; do
     /tmp/taskdock-pair-gen --seed 42 --case "$i" --size 6 > "/tmp/taskdock-case-$i.in"

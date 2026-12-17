@@ -47,7 +47,7 @@ int cmd_stress(const std::string& suite_path, long long count, long long seed_ov
         } else {
             if (suite.generator.empty()) {
                 std::cout << "GENERATOR_ERROR\n";
-                std::cout << "в suite.json нет generator\n";
+                std::cout << "suite.json has no generator\n";
                 return 1;
             }
             RunResult generated = run_generator(suite, seed, static_cast<unsigned long long>(test_case));
@@ -78,15 +78,15 @@ int cmd_stress(const std::string& suite_path, long long count, long long seed_ov
         }
         std::string directory = failure_directory(static_cast<unsigned long long>(test_case));
         if (!save_failure(directory, suite, seed, static_cast<unsigned long long>(test_case), input, result, reduced)) {
-            std::cerr << "не удалось сохранить " << directory << '\n';
+            std::cerr << "failed to save " << directory << '\n';
         } else {
             std::cout << "Failure saved: " << directory << '\n';
         }
-        std::cout << "Итог: " << passed << " PASS до первого FAIL, case " << test_case << '\n';
-        std::cout << "Каталог: " << directory << '\n';
+        std::cout << "Summary: " << passed << " PASS before the first FAIL, case " << test_case << '\n';
+        std::cout << "Directory: " << directory << '\n';
         return 1;
     }
     std::cout << "[PASS] " << passed << " tests\n";
-    std::cout << "Итог: " << passed << " PASS\n";
+    std::cout << "Summary: " << passed << " PASS\n";
     return 0;
 }

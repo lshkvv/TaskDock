@@ -2,7 +2,7 @@
 #include <iostream>
 #include <vector>
 
-// Намеренная ошибка: последний элемент не участвует, если элементов больше одного.
+// Intentional bug: the last element is ignored when the array has more than one element.
 int main() {
     int n = 0;
     if (!(std::cin >> n) || n < 1) {
