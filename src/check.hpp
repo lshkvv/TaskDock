@@ -1,6 +1,6 @@
 #pragma once
 
-#include "process_runner.hpp"
+#include "process/process_runner.hpp"
 #include "suite.hpp"
 
 #include <string>
